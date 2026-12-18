@@ -1,0 +1,407 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Management | EBOMS</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <h2>EBOMS</h2>
+            <p>Business Management</p>
+        </div>
+
+        <p class="menu-title">MAIN MENU</p>
+
+        <nav>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="employees.html">Employees</a>
+            <a href="customers.html" class="active">Customers</a>
+            <a href="products.html">Products</a>
+            <a href="inventory.html">Inventory</a>
+            <a href="orders.html">Orders</a>
+            <a href="tickets.html">Support Tickets</a>
+        </nav>
+    </aside>
+
+    <div class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h3>Customer Management</h3>
+                <p>Manage customer information and records</p>
+            </div>
+
+            <div class="admin-profile">
+                <div class="admin-avatar">A</div>
+                <div>
+                    <strong>Admin</strong>
+                    <small>Administrator</small>
+                </div>
+            </div>
+        </header>
+
+        <main class="dashboard-content">
+
+            <div class="page-heading">
+                <div>
+                    <h1>Customers</h1>
+                    <p>View and manage all registered customers.</p>
+                </div>
+
+                <button class="primary-btn" onclick="showForm()">
+                    + Add Customer
+                </button>
+            </div>
+
+            <section class="dashboard-cards">
+
+                <div class="stat-card">
+                    <h4>Total Customers</h4>
+                    <h2 id="totalCustomers">0</h2>
+                    <p>Registered customers</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Active Customers</h4>
+                    <h2 id="activeCustomers">0</h2>
+                    <p>Currently active</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>New Customers</h4>
+                    <h2 id="newCustomers">0</h2>
+                    <p>Registered in last 5 days</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Inactive Customers</h4>
+                    <h2 id="inactiveCustomers">0</h2>
+                    <p>Currently inactive</p>
+                </div>
+
+            </section>
+
+            <section class="content-box module-form" id="customerForm" hidden>
+
+                <h2>Add New Customer</h2>
+
+                <form id="addCustomerForm">
+
+                    <div class="form-grid">
+
+                        <div>
+                            <label for="customerId">Customer ID</label>
+                            <input type="text" id="customerId"
+                                   placeholder="Auto-generated" disabled>
+                        </div>
+
+                        <div>
+                            <label for="customerName">Customer Name</label>
+                            <input type="text" id="customerName"
+                                   placeholder="Enter customer name" required>
+                        </div>
+
+                        <div>
+                            <label for="customerEmail">Email</label>
+                            <input type="email" id="customerEmail"
+                                   placeholder="Enter email" required>
+                        </div>
+
+                        <div>
+                            <label for="customerPhone">Phone Number</label>
+                            <input type="tel" id="customerPhone"
+                                   placeholder="Enter 10-digit phone number"
+                                   pattern="[0-9]{10}" maxlength="10" required>
+                        </div>
+
+                        <div>
+                            <label for="customerAddress">Address</label>
+                            <input type="text" id="customerAddress"
+                                   placeholder="Enter address" required>
+                        </div>
+
+                        <div>
+                            <label for="customerStatus">Status</label>
+                            <select id="customerStatus" required>
+                                <option value="Active">Active</option>
+                                <option value="Inactive">Inactive</option>
+                            </select>
+                        </div>
+
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="primary-btn">
+                            Save Customer
+                        </button>
+
+                        <button type="button" class="secondary-btn"
+                                onclick="hideForm()">
+                            Cancel
+                        </button>
+                    </div>
+
+                </form>
+            </section>
+
+            <section class="content-box">
+
+                <div class="table-heading">
+                    <div>
+                        <h2>Customer Details</h2>
+                        <p>Complete list of registered customers</p>
+                    </div>
+
+                    <input type="search" id="searchInput"
+                           placeholder="Search customers..."
+                           onkeyup="searchTable()">
+                </div>
+
+                <div class="table-container">
+
+                    <table id="dataTable">
+
+                        <thead>
+                            <tr>
+                                <th>Customer ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>Address</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="customerTableBody">
+                        </tbody>
+
+                    </table>
+
+                </div>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<script>
+
+    const customerForm = document.getElementById("customerForm");
+
+    // Show customer form
+    function showForm() {
+        customerForm.hidden = false;
+    }
+
+    // Hide customer form
+    function hideForm() {
+        customerForm.hidden = true;
+    }
+
+    // Search customers
+    function searchTable() {
+
+        const value = document.getElementById("searchInput")
+            .value.toLowerCase();
+
+        document.querySelectorAll("#customerTableBody tr").forEach(row => {
+
+            row.style.display = row.innerText.toLowerCase()
+                .includes(value) ? "" : "none";
+
+        });
+    }
+
+    // Load customers from Spring Boot backend
+    async function loadCustomers() {
+
+        try {
+
+            const token = sessionStorage.getItem("token");
+
+            if (!token) {
+                throw new Error("Please login again.");
+            }
+
+            const response = await fetch(
+                "http://localhost:8080/api/v1/customers",
+                {
+                    method: "GET",
+                    headers: {
+                        "Authorization": "Bearer " + token
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    "Failed to fetch customers. Status: " + response.status
+                );
+            }
+
+            const customers = await response.json();
+
+            const tableBody = document.getElementById("customerTableBody");
+
+            tableBody.innerHTML = "";
+
+            let activeCount = 0;
+            let inactiveCount = 0;
+            let newCount = 0;
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const fiveDaysAgo = new Date(today);
+            fiveDaysAgo.setDate(today.getDate() - 5);
+
+            customers.forEach(function(customer) {
+
+                const status = customer.status || "Active";
+
+                if (status.toLowerCase() === "active") {
+                    activeCount++;
+                } else if (status.toLowerCase() === "inactive") {
+                    inactiveCount++;
+                }
+
+                // Count customers registered in the last 5 days
+                if (customer.createdAt) {
+
+                    const createdDate = new Date(customer.createdAt);
+
+                    if (
+                        !isNaN(createdDate.getTime()) &&
+                        createdDate >= fiveDaysAgo &&
+                        createdDate <= today
+                    ) {
+                        newCount++;
+                    }
+                }
+
+                const row = document.createElement("tr");
+
+                row.innerHTML = `
+                    <td>${customer.id ?? ""}</td>
+                    <td>${customer.customerName ?? ""}</td>
+                    <td>${customer.email ?? ""}</td>
+                    <td>${customer.phone ?? ""}</td>
+                    <td>${customer.address ?? ""}</td>
+                    <td>
+                        <span class="status ${
+                            status.toLowerCase() === "active"
+                            ? "success" : "danger"
+                        }">${status}</span>
+                    </td>
+                `;
+
+                tableBody.appendChild(row);
+
+            });
+
+            // Update dashboard cards
+            document.getElementById("totalCustomers").textContent =
+                customers.length;
+
+            document.getElementById("activeCustomers").textContent =
+                activeCount;
+
+            document.getElementById("newCustomers").textContent =
+                newCount;
+
+            document.getElementById("inactiveCustomers").textContent =
+                inactiveCount;
+
+        } catch (error) {
+
+            console.error("Error loading customers:", error);
+
+            alert(error.message);
+
+        }
+    }
+
+    // Add customer to Spring Boot backend
+    document.getElementById("addCustomerForm")
+        .addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const customer = {
+
+                customerName: document.getElementById("customerName").value,
+
+                email: document.getElementById("customerEmail").value,
+
+                phone: document.getElementById("customerPhone").value,
+
+                address: document.getElementById("customerAddress").value,
+
+                status: document.getElementById("customerStatus").value
+
+            };
+
+            try {
+
+                const token = sessionStorage.getItem("token");
+
+                if (!token) {
+                    throw new Error("Please login again.");
+                }
+
+                const response = await fetch(
+                    "http://localhost:8080/api/v1/customers",
+                    {
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": "Bearer " + token
+                        },
+
+                        body: JSON.stringify(customer)
+                    }
+                );
+
+                if (!response.ok) {
+
+                    const errorText = await response.text();
+
+                    throw new Error(
+                        errorText || "Unable to save customer"
+                    );
+
+                }
+
+                alert("Customer added successfully!");
+
+                this.reset();
+
+                hideForm();
+
+                await loadCustomers();
+
+            } catch (error) {
+
+                console.error("Error adding customer:", error);
+
+                alert(error.message);
+
+            }
+
+        });
+
+    // Load customers when page opens
+    window.addEventListener("DOMContentLoaded", loadCustomers);
+
+</script>
+
+</body>
+</html>

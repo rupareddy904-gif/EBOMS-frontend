@@ -1,0 +1,264 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EBOMS - Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <h2>EB<span>OMS</span></h2>
+            <p>Enterprise Management System</p>
+        </div>
+
+        <p class="menu-title">MAIN MENU</p>
+
+        <nav>
+            <a href="dashboard.html" class="active">Dashboard</a>
+            <a href="employees.html">Employees</a>
+            <a href="customers.html">Customers</a>
+            <a href="products.html">Products</a>
+            <a href="inventory.html">Inventory</a>
+            <a href="orders.html">Orders</a>
+            <a href="tickets.html">Support Tickets</a>
+        </nav>
+    </aside>
+
+    <div class="main-content">
+
+        <header class="topbar">
+            <h2>Dashboard</h2>
+
+            <div class="admin-profile">
+                <div class="admin-avatar" id="avatar">A</div>
+                <div>
+                    <p id="userName">Admin User</p>
+                    <span id="userRole">Administrator</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="dashboard-content">
+
+            <div class="page-heading">
+                <h1 id="welcomeMessage">Welcome Back!</h1>
+                <p>Here is your company overview.</p>
+                <p id="dashboardMessage"></p>
+            </div>
+
+            <section class="dashboard-cards">
+
+                <div class="stat-card">
+                    <h3>Total Employees</h3>
+                    <h2 id="totalEmployees">Loading...</h2>
+                    <p>Company workforce</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Total Customers</h3>
+                    <h2 id="totalCustomers">Loading...</h2>
+                    <p>Registered customers</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Total Products</h3>
+                    <h2 id="totalProducts">Loading...</h2>
+                    <p>Available products</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Total Orders</h3>
+                    <h2 id="totalOrders">Loading...</h2>
+                    <p>Orders received</p>
+                </div>
+
+            </section>
+
+            <section class="dashboard-bottom">
+
+                <div class="content-box">
+                    <h2>Recent Activities</h2>
+
+                    <div class="activity-item">
+                        Dashboard connected to backend
+                        <span>Live</span>
+                    </div>
+
+                    <div class="activity-item">
+                        Employee records loaded
+                        <span>Live</span>
+                    </div>
+
+                    <div class="activity-item">
+                        Customer records loaded
+                        <span>Live</span>
+                    </div>
+
+                    <div class="activity-item">
+                        Business data synchronized
+                        <span>Live</span>
+                    </div>
+                </div>
+
+                <div class="content-box">
+                    <h2>Quick Summary</h2>
+
+                    <div class="summary-item">
+                        <span>Employee Status</span>
+                        <strong id="employeeStatus">Loading...</strong>
+                    </div>
+
+                    <div class="summary-item">
+                        <span>Inventory Status</span>
+                        <strong id="inventoryStatus">Loading...</strong>
+                    </div>
+
+                    <div class="summary-item">
+                        <span>Order Status</span>
+                        <strong id="orderStatus">Loading...</strong>
+                    </div>
+
+                    <div class="summary-item">
+                        <span>Support Tickets</span>
+                        <strong id="ticketCount">Loading...</strong>
+                    </div>
+                </div>
+
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<script>
+
+const API_BASE = "http://localhost:8080/api/v1";
+
+const token = sessionStorage.getItem("token");
+
+const role = sessionStorage.getItem("role");
+
+if (!token) {
+    alert("Please login first.");
+    window.location.href = "login.html";
+}
+
+if (role) {
+    document.getElementById("userRole").textContent = role;
+}
+
+async function fetchData(endpoint) {
+
+    const response = await fetch(API_BASE + endpoint, {
+        method: "GET",
+        headers: {
+            "Authorization": "Bearer " + token,
+            "Content-Type": "application/json"
+        }
+    });
+
+    if (response.status === 401) {
+        sessionStorage.removeItem("token");
+        sessionStorage.removeItem("role");
+        window.location.href = "login.html";
+        throw new Error("Session expired. Please login again.");
+    }
+
+    if (!response.ok) {
+        throw new Error("Failed to load " + endpoint +
+                        ". Status: " + response.status);
+    }
+
+    return await response.json();
+}
+
+async function loadDashboard() {
+
+    const message = document.getElementById("dashboardMessage");
+
+    try {
+
+        const [
+            employees,
+            customers,
+            products,
+            orders,
+            inventory,
+            tickets
+        ] = await Promise.all([
+            fetchData("/employees"),
+            fetchData("/customers"),
+            fetchData("/products"),
+            fetchData("/orders"),
+            fetchData("/inventory"),
+            fetchData("/tickets")
+        ]);
+
+        document.getElementById("totalEmployees").textContent =
+            employees.length;
+
+        document.getElementById("totalCustomers").textContent =
+            customers.length;
+
+        document.getElementById("totalProducts").textContent =
+            products.length;
+
+        document.getElementById("totalOrders").textContent =
+            orders.length;
+
+        const availableInventory = inventory.filter(item =>
+            Number(item.quantity) > 0
+        ).length;
+
+        const pendingOrders = orders.filter(order =>
+            String(order.orderStatus || "").toLowerCase() === "pending"
+        ).length;
+
+        const openTickets = tickets.filter(ticket =>
+            String(ticket.status || "").toLowerCase() === "open"
+        ).length;
+
+        document.getElementById("employeeStatus").textContent =
+            employees.length + " Employees";
+
+        document.getElementById("inventoryStatus").textContent =
+            availableInventory + " Available";
+
+        document.getElementById("orderStatus").textContent =
+            pendingOrders + " Pending";
+
+        document.getElementById("ticketCount").textContent =
+            openTickets + " Open";
+
+        message.textContent = "Dashboard data loaded successfully.";
+        message.style.color = "green";
+
+    } catch (error) {
+
+        console.error("Dashboard Error:", error);
+
+        message.textContent = error.message;
+        message.style.color = "red";
+
+        document.querySelectorAll(".stat-card h2").forEach(element => {
+            if (element.textContent === "Loading...") {
+                element.textContent = "--";
+            }
+        });
+
+    }
+}
+
+loadDashboard();
+
+</script>
+
+</body>
+</html>

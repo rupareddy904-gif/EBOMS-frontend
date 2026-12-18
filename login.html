@@ -1,0 +1,89 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>EBOMS | Login</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="login-page">
+
+    <div class="login-container">
+
+        <div class="login-card">
+
+            <!-- Company Logo -->
+            <div class="logo">
+                <h1>EB<span>OMS</span></h1>
+                <p>Enterprise Business Operations Management System</p>
+            </div>
+
+            <!-- Welcome Section -->
+            <div class="welcome" id="welcomeSection">
+                <h2>Welcome Back!</h2>
+                <p>Please login to your account</p>
+            </div>
+
+            <!-- Login Form -->
+            <form id="loginForm">
+
+                <div class="form-group">
+                    <label>Username</label>
+
+                    <input type="text"
+                           id="username"
+                           placeholder="Enter your username"
+                           required>
+                </div>
+
+                <div class="form-group">
+                    <label>Password</label>
+
+                    <input type="password"
+                           id="password"
+                           placeholder="Enter your password"
+                           required>
+                </div>
+
+                <div class="form-options">
+
+                </div>
+
+                <button type="submit" class="login-btn">
+                    Sign In
+                </button>
+
+                <!-- Error Message -->
+                <p id="loginMessage"></p>
+
+            </form>
+
+            <!-- Login Success Screen -->
+            <div id="successScreen" class="success-screen">
+
+                <div class="success-icon">
+                    ✓
+                </div>
+
+                <h2>Login Successful!</h2>
+
+              
+
+                <span>You have successfully logged in.</span>
+
+            </div>
+
+           
+
+        </div>
+
+    </div>
+
+    <script src="js/script.js"></script>
+
+</body>
+</html>

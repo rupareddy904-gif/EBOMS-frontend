@@ -1,0 +1,530 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Support Ticket Management | EBOMS</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <h2>EBOMS</h2>
+            <p>Business Management</p>
+        </div>
+
+        <p class="menu-title">MAIN MENU</p>
+        <nav>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="employees.html">Employees</a>
+            <a href="customers.html">Customers</a>
+            <a href="products.html">Products</a>
+            <a href="inventory.html">Inventory</a>
+            <a href="orders.html">Orders</a>
+            <a href="tickets.html" class="active">Support Tickets</a>
+        </nav>
+    </aside>
+
+    <div class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h3>Support Ticket Management</h3>
+                <p>Manage customer complaints and support requests</p>
+            </div>
+
+            <div class="admin-profile">
+                <div class="admin-avatar">A</div>
+                <div>
+                    <strong>Admin</strong>
+                    <small>Administrator</small>
+                </div>
+            </div>
+        </header>
+
+        <main class="dashboard-content">
+
+            <div class="page-heading">
+                <div>
+                    <h1>Support Tickets</h1>
+                    <p>Track and manage customer support requests.</p>
+                </div>
+
+                <button class="primary-btn" onclick="showForm()">
+                    + Create Ticket
+                </button>
+            </div>
+
+            <!-- Dashboard Cards -->
+            <section class="dashboard-cards">
+
+                <div class="stat-card">
+                    <h4>Total Tickets</h4>
+                    <h2 id="totalTickets">0</h2>
+                    <p>All support requests</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Open Tickets</h4>
+                    <h2 id="openTickets">0</h2>
+                    <p>Awaiting response</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>In Progress</h4>
+                    <h2 id="progressTickets">0</h2>
+                    <p>Currently being handled</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Resolved Tickets</h4>
+                    <h2 id="resolvedTickets">0</h2>
+                    <p>Successfully resolved</p>
+                </div>
+
+            </section>
+
+            <!-- Create and Edit Ticket Form -->
+            <section class="content-box module-form" id="ticketForm" hidden>
+
+                <h2 id="formHeading">Create New Support Ticket</h2>
+
+                <form id="addTicketForm">
+
+                    <div class="form-grid">
+
+                        <div>
+                            <label for="ticketCustomer">Customer Name</label>
+                            <input type="text" id="ticketCustomer"
+                                   placeholder="Enter customer name" required>
+                        </div>
+
+                        <div>
+                            <label for="ticketSubject">Subject</label>
+                            <input type="text" id="ticketSubject"
+                                   placeholder="Enter issue subject" required>
+                        </div>
+
+                        <div>
+                            <label for="ticketDescription">Description</label>
+                            <textarea id="ticketDescription"
+                                      placeholder="Describe the issue"
+                                      maxlength="1000" required></textarea>
+                        </div>
+
+                        <div>
+                            <label for="ticketPriority">Priority</label>
+                            <select id="ticketPriority" required>
+                                <option value="Low">Low</option>
+                                <option value="Medium" selected>Medium</option>
+                                <option value="High">High</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="ticketStatus">Status</label>
+                            <select id="ticketStatus" required>
+                                <option value="Open">Open</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Resolved">Resolved</option>
+                            </select>
+                        </div>
+
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="primary-btn" id="saveButton">
+                            Save Ticket
+                        </button>
+
+                        <button type="button" class="secondary-btn" onclick="hideForm()">
+                            Cancel
+                        </button>
+                    </div>
+
+                </form>
+            </section>
+
+            <!-- Ticket Details Table -->
+            <section class="content-box">
+
+                <div class="table-heading">
+                    <div>
+                        <h2>Support Ticket Details</h2>
+                        <p>Customer complaints and requests</p>
+                    </div>
+
+                    <input type="search" id="searchInput"
+                           placeholder="Search tickets..." oninput="searchTable()">
+                </div>
+
+                <div class="table-container">
+
+                    <table id="dataTable">
+
+                        <thead>
+                            <tr>
+                                <th>Ticket ID</th>
+                                <th>Customer</th>
+                                <th>Subject</th>
+                                <th>Description</th>
+                                <th>Priority</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="ticketTableBody">
+                            <tr>
+                                <td colspan="7">Loading tickets...</td>
+                            </tr>
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<script>
+
+    const API_URL = "http://localhost:8080/api/v1/tickets";
+
+    const ticketForm = document.getElementById("ticketForm");
+    const addTicketForm = document.getElementById("addTicketForm");
+    const ticketTableBody = document.getElementById("ticketTableBody");
+
+    let editingTicketId = null;
+    let allTickets = [];
+
+    // Get JWT token
+    function getToken() {
+        const token = sessionStorage.getItem("token");
+
+        if (!token) {
+            throw new Error("Please login again.");
+        }
+
+        return token;
+    }
+
+    // Authorization headers
+    function getAuthHeaders(includeContentType = false) {
+        const headers = {
+            "Authorization": "Bearer " + getToken()
+        };
+
+        if (includeContentType) {
+            headers["Content-Type"] = "application/json";
+        }
+
+        return headers;
+    }
+
+    // Show form
+    function showForm() {
+        editingTicketId = null;
+        addTicketForm.reset();
+
+        document.getElementById("formHeading").textContent =
+            "Create New Support Ticket";
+
+        document.getElementById("saveButton").textContent =
+            "Save Ticket";
+
+        ticketForm.hidden = false;
+    }
+
+    // Hide form
+    function hideForm() {
+        ticketForm.hidden = true;
+        editingTicketId = null;
+        addTicketForm.reset();
+    }
+
+    // Format ticket ID
+    function formatTicketId(id) {
+        return "TKT" + String(id).padStart(3, "0");
+    }
+
+    // Load tickets
+    async function loadTickets() {
+
+        try {
+
+            const response = await fetch(API_URL, {
+                method: "GET",
+                headers: getAuthHeaders()
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    "Failed to load tickets. Status: " + response.status
+                );
+            }
+
+            const tickets = await response.json();
+
+            console.log("Tickets received from backend:", tickets);
+
+            if (!Array.isArray(tickets)) {
+                throw new Error("Invalid ticket data received from backend.");
+            }
+
+            allTickets = tickets;
+
+            displayTickets(allTickets);
+
+        } catch (error) {
+
+            ticketTableBody.innerHTML =
+                '<tr><td colspan="7">' + error.message + '</td></tr>';
+
+            console.error("Ticket loading error:", error);
+        }
+    }
+
+    // Display tickets in table
+    function displayTickets(tickets) {
+
+        ticketTableBody.innerHTML = "";
+
+        let open = 0;
+        let inProgress = 0;
+        let resolved = 0;
+
+        if (tickets.length === 0) {
+            ticketTableBody.innerHTML =
+                '<tr><td colspan="7">No support tickets found</td></tr>';
+        }
+
+        tickets.forEach(ticket => {
+
+            if (ticket.status === "Open") open++;
+            if (ticket.status === "In Progress") inProgress++;
+            if (ticket.status === "Resolved") resolved++;
+
+            const row = document.createElement("tr");
+
+            const idCell = document.createElement("td");
+            idCell.textContent = formatTicketId(ticket.id);
+            row.appendChild(idCell);
+
+            const customerCell = document.createElement("td");
+            customerCell.textContent = ticket.customerName;
+            row.appendChild(customerCell);
+
+            const subjectCell = document.createElement("td");
+            subjectCell.textContent = ticket.subject;
+            row.appendChild(subjectCell);
+
+            const descriptionCell = document.createElement("td");
+            descriptionCell.textContent = ticket.description;
+            row.appendChild(descriptionCell);
+
+            const priorityCell = document.createElement("td");
+            priorityCell.textContent = ticket.priority;
+            row.appendChild(priorityCell);
+
+            const statusCell = document.createElement("td");
+            const badge = document.createElement("span");
+
+            badge.className = ticket.status === "Resolved"
+                ? "status success"
+                : "status warning";
+
+            badge.textContent = ticket.status;
+
+            statusCell.appendChild(badge);
+            row.appendChild(statusCell);
+
+            // Edit button
+            const actionCell = document.createElement("td");
+
+            const editButton = document.createElement("button");
+            editButton.type = "button";
+            editButton.className = "secondary-btn";
+            editButton.textContent = "Edit";
+
+            editButton.addEventListener("click", function() {
+                editTicket(ticket);
+            });
+
+            // Delete button
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "secondary-btn";
+            deleteButton.textContent = "Delete";
+
+            deleteButton.addEventListener("click", function() {
+                deleteTicket(ticket.id);
+            });
+
+            actionCell.appendChild(editButton);
+            actionCell.appendChild(deleteButton);
+
+            row.appendChild(actionCell);
+
+            ticketTableBody.appendChild(row);
+        });
+
+        // Update dashboard cards
+        document.getElementById("totalTickets").textContent =
+            allTickets.length;
+
+        document.getElementById("openTickets").textContent = open;
+
+        document.getElementById("progressTickets").textContent =
+            inProgress;
+
+        document.getElementById("resolvedTickets").textContent =
+            resolved;
+    }
+
+    // Edit ticket
+    function editTicket(ticket) {
+
+        editingTicketId = ticket.id;
+
+        document.getElementById("ticketCustomer").value =
+            ticket.customerName || "";
+
+        document.getElementById("ticketSubject").value =
+            ticket.subject || "";
+
+        document.getElementById("ticketDescription").value =
+            ticket.description || "";
+
+        document.getElementById("ticketPriority").value =
+            ticket.priority || "Medium";
+
+        document.getElementById("ticketStatus").value =
+            ticket.status || "Open";
+
+        document.getElementById("formHeading").textContent =
+            "Edit Support Ticket";
+
+        document.getElementById("saveButton").textContent =
+            "Update Ticket";
+
+        ticketForm.hidden = false;
+    }
+
+    // Create or update ticket
+    addTicketForm.addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        try {
+
+            const ticketData = {
+                customerName: document.getElementById("ticketCustomer").value,
+                subject: document.getElementById("ticketSubject").value,
+                description: document.getElementById("ticketDescription").value,
+                priority: document.getElementById("ticketPriority").value,
+                status: document.getElementById("ticketStatus").value
+            };
+
+            const isEditing = editingTicketId !== null;
+
+            const url = isEditing
+                ? API_URL + "/" + editingTicketId
+                : API_URL;
+
+            const response = await fetch(url, {
+                method: isEditing ? "PUT" : "POST",
+                headers: getAuthHeaders(true),
+                body: JSON.stringify(ticketData)
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    (isEditing ? "Failed to update" : "Failed to create") +
+                    " ticket. Status: " + response.status
+                );
+            }
+
+            alert(isEditing
+                ? "Ticket updated successfully!"
+                : "Ticket created successfully!");
+
+            hideForm();
+
+            await loadTickets();
+
+        } catch (error) {
+
+            alert(error.message);
+            console.error("Ticket save error:", error);
+        }
+    });
+
+    // Delete ticket
+    async function deleteTicket(id) {
+
+        if (!confirm("Are you sure you want to delete this ticket?")) {
+            return;
+        }
+
+        try {
+
+            const response = await fetch(API_URL + "/" + id, {
+                method: "DELETE",
+                headers: getAuthHeaders()
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    "Failed to delete ticket. Status: " + response.status
+                );
+            }
+
+            alert("Ticket deleted successfully!");
+
+            await loadTickets();
+
+        } catch (error) {
+
+            alert(error.message);
+            console.error("Ticket delete error:", error);
+        }
+    }
+
+    // Search tickets
+    function searchTable() {
+
+        const searchValue = document
+            .getElementById("searchInput")
+            .value.toLowerCase();
+
+        const filteredTickets = allTickets.filter(ticket => {
+
+            return (
+                String(ticket.id).toLowerCase().includes(searchValue) ||
+                String(ticket.customerName).toLowerCase().includes(searchValue) ||
+                String(ticket.subject).toLowerCase().includes(searchValue) ||
+                String(ticket.description).toLowerCase().includes(searchValue) ||
+                String(ticket.priority).toLowerCase().includes(searchValue) ||
+                String(ticket.status).toLowerCase().includes(searchValue)
+            );
+
+        });
+
+        displayTickets(filteredTickets);
+    }
+
+    // Load tickets when page opens
+    loadTickets();
+
+</script>
+
+</body>
+</html>

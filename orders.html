@@ -1,0 +1,520 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Management | EBOMS</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <h2>EBOMS</h2>
+            <p>Business Management</p>
+        </div>
+
+        <p class="menu-title">MAIN MENU</p>
+        <nav>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="employees.html">Employees</a>
+            <a href="customers.html">Customers</a>
+            <a href="products.html">Products</a>
+            <a href="inventory.html">Inventory</a>
+            <a href="orders.html" class="active">Orders</a>
+            <a href="tickets.html">Support Tickets</a>
+        </nav>
+    </aside>
+
+    <div class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h3>Order Management</h3>
+                <p>Manage and track customer orders</p>
+            </div>
+
+            <div class="admin-profile">
+                <div class="admin-avatar">A</div>
+                <div>
+                    <strong>Admin</strong>
+                    <small>Administrator</small>
+                </div>
+            </div>
+        </header>
+
+        <main class="dashboard-content">
+
+            <div class="page-heading">
+                <div>
+                    <h1>Orders</h1>
+                    <p>View and manage all customer orders.</p>
+                </div>
+
+                <button class="primary-btn" onclick="showForm()">+ Create Order</button>
+            </div>
+
+            <section class="dashboard-cards">
+                <div class="stat-card">
+                    <h4>Total Orders</h4>
+                    <h2 id="totalOrders">0</h2>
+                    <p>All customer orders</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Completed Orders</h4>
+                    <h2 id="completedOrders">0</h2>
+                    <p>Successfully delivered</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Pending Orders</h4>
+                    <h2 id="pendingOrders">0</h2>
+                    <p>Awaiting processing</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Cancelled Orders</h4>
+                    <h2 id="cancelledOrders">0</h2>
+                    <p>Cancelled orders</p>
+                </div>
+            </section>
+
+            <section class="content-box module-form" id="orderForm" hidden>
+                <h2 id="formTitle">Create New Order</h2>
+
+                <form id="addOrderForm">
+
+                    <div class="form-grid">
+
+                        <div>
+                            <label for="orderCustomer">Customer Name</label>
+                            <input type="text" id="orderCustomer"
+                                   placeholder="Enter customer name" required>
+                        </div>
+
+                        <div>
+                            <label for="orderProduct">Product Name</label>
+                            <input type="text" id="orderProduct"
+                                   placeholder="Enter product name" required>
+                        </div>
+
+                        <div>
+                            <label for="orderQuantity">Quantity</label>
+                            <input type="number" id="orderQuantity"
+                                   min="1" step="1"
+                                   placeholder="Enter quantity" required>
+                        </div>
+
+                        <div>
+                            <label for="orderAmount">Total Amount</label>
+                            <input type="number" id="orderAmount"
+                                   min="0.01" step="0.01"
+                                   placeholder="Enter total amount" required>
+                        </div>
+
+                        <div>
+                            <label for="orderStatus">Order Status</label>
+                            <select id="orderStatus" required>
+                                <option value="Pending">Pending</option>
+                                <option value="Processing">Processing</option>
+                                <option value="Completed">Completed</option>
+                                <option value="Cancelled">Cancelled</option>
+                            </select>
+                        </div>
+
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="primary-btn" id="saveButton">
+                            Save Order
+                        </button>
+
+                        <button type="button" class="secondary-btn" onclick="hideForm()">
+                            Cancel
+                        </button>
+                    </div>
+
+                </form>
+            </section>
+
+            <section class="content-box">
+
+                <div class="table-heading">
+                    <div>
+                        <h2>Order Details</h2>
+                        <p>Customer order information</p>
+                    </div>
+
+                    <input type="search" id="searchInput"
+                           placeholder="Search orders..." onkeyup="searchTable()">
+                </div>
+
+                <div class="table-container">
+                    <table id="dataTable">
+
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Customer</th>
+                                <th>Product</th>
+                                <th>Quantity</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="orderTableBody">
+                            <tr>
+                                <td colspan="7">Loading orders...</td>
+                            </tr>
+                        </tbody>
+
+                    </table>
+                </div>
+
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<script>
+
+    const API_URL = "http://localhost:8080/api/v1/orders";
+
+    const orderForm = document.getElementById("orderForm");
+    const orderTableBody = document.getElementById("orderTableBody");
+
+    let editingOrderId = null;
+
+    // Get JWT token
+    function getToken() {
+
+        const token = sessionStorage.getItem("token");
+
+        if (!token) {
+            throw new Error("Please login again.");
+        }
+
+        return token;
+    }
+
+    // Common headers for authenticated requests
+    function getAuthHeaders(includeContentType = false) {
+
+        const headers = {
+            "Authorization": "Bearer " + getToken()
+        };
+
+        if (includeContentType) {
+            headers["Content-Type"] = "application/json";
+        }
+
+        return headers;
+    }
+
+    function showForm() {
+
+        editingOrderId = null;
+
+        document.getElementById("addOrderForm").reset();
+
+        document.getElementById("formTitle").textContent = "Create New Order";
+
+        document.getElementById("saveButton").textContent = "Save Order";
+
+        orderForm.hidden = false;
+    }
+
+    function hideForm() {
+
+        orderForm.hidden = true;
+
+        editingOrderId = null;
+
+        document.getElementById("addOrderForm").reset();
+    }
+
+    function searchTable() {
+
+        const value = document.getElementById("searchInput").value.toLowerCase();
+
+        document.querySelectorAll("#dataTable tbody tr").forEach(row => {
+
+            row.style.display =
+                row.innerText.toLowerCase().includes(value) ? "" : "none";
+
+        });
+    }
+
+    function getStatusClass(status) {
+
+        if (status === "Completed") {
+            return "success";
+        }
+
+        if (status === "Cancelled") {
+            return "danger";
+        }
+
+        return "warning";
+    }
+
+    function displayOrders(orders) {
+
+        orderTableBody.innerHTML = "";
+
+        if (orders.length === 0) {
+            orderTableBody.innerHTML =
+                '<tr><td colspan="7">No orders found</td></tr>';
+        }
+
+        orders.forEach(order => {
+
+            const row = document.createElement("tr");
+
+            const values = [
+                "ORD" + String(order.id).padStart(3, "0"),
+                order.customerName,
+                order.productName,
+                order.quantity,
+                "₹" + Number(order.totalAmount).toLocaleString("en-IN")
+            ];
+
+            values.forEach(value => {
+
+                const cell = document.createElement("td");
+
+                cell.textContent = value ?? "-";
+
+                row.appendChild(cell);
+
+            });
+
+            const statusCell = document.createElement("td");
+
+            const badge = document.createElement("span");
+
+            badge.className = "status " + getStatusClass(order.orderStatus);
+
+            badge.textContent = order.orderStatus;
+
+            statusCell.appendChild(badge);
+
+            row.appendChild(statusCell);
+
+            const actionCell = document.createElement("td");
+
+            const editButton = document.createElement("button");
+
+            editButton.textContent = "Edit";
+
+            editButton.type = "button";
+
+            editButton.className = "secondary-btn";
+
+            editButton.addEventListener("click", () => editOrder(order));
+
+            const deleteButton = document.createElement("button");
+
+            deleteButton.textContent = "Delete";
+
+            deleteButton.type = "button";
+
+            deleteButton.className = "secondary-btn";
+
+            deleteButton.style.marginLeft = "5px";
+
+            deleteButton.addEventListener("click", () => deleteOrder(order.id));
+
+            actionCell.appendChild(editButton);
+
+            actionCell.appendChild(deleteButton);
+
+            row.appendChild(actionCell);
+
+            orderTableBody.appendChild(row);
+
+        });
+
+        updateDashboard(orders);
+    }
+
+    function updateDashboard(orders) {
+
+        document.getElementById("totalOrders").textContent = orders.length;
+
+        document.getElementById("completedOrders").textContent =
+            orders.filter(order => order.orderStatus === "Completed").length;
+
+        document.getElementById("pendingOrders").textContent =
+            orders.filter(order => order.orderStatus === "Pending").length;
+
+        document.getElementById("cancelledOrders").textContent =
+            orders.filter(order => order.orderStatus === "Cancelled").length;
+    }
+
+    // Load orders
+    async function loadOrders() {
+
+        try {
+
+            const response = await fetch(API_URL, {
+                method: "GET",
+                headers: getAuthHeaders()
+            });
+
+            if (!response.ok) {
+                throw new Error("Failed to load orders. Status: " + response.status);
+            }
+
+            const orders = await response.json();
+
+            displayOrders(orders);
+
+        } catch (error) {
+
+            console.error("Error loading orders:", error);
+
+            orderTableBody.innerHTML =
+                `<tr><td colspan="7">${error.message}</td></tr>`;
+
+        }
+    }
+
+    // Edit order
+    function editOrder(order) {
+
+        editingOrderId = order.id;
+
+        document.getElementById("formTitle").textContent = "Update Order";
+
+        document.getElementById("saveButton").textContent = "Update Order";
+
+        document.getElementById("orderCustomer").value = order.customerName;
+
+        document.getElementById("orderProduct").value = order.productName;
+
+        document.getElementById("orderQuantity").value = order.quantity;
+
+        document.getElementById("orderAmount").value = order.totalAmount;
+
+        document.getElementById("orderStatus").value = order.orderStatus;
+
+        orderForm.hidden = false;
+
+        orderForm.scrollIntoView({ behavior: "smooth" });
+    }
+
+    // Delete order
+    async function deleteOrder(id) {
+
+        const confirmDelete = confirm("Are you sure you want to delete this order?");
+
+        if (!confirmDelete) {
+            return;
+        }
+
+        try {
+
+            const response = await fetch(API_URL + "/" + id, {
+                method: "DELETE",
+                headers: getAuthHeaders()
+            });
+
+            if (!response.ok) {
+                throw new Error("Failed to delete order. Status: " + response.status);
+            }
+
+            alert("Order deleted successfully!");
+
+            await loadOrders();
+
+        } catch (error) {
+
+            console.error("Error deleting order:", error);
+
+            alert(error.message);
+
+        }
+    }
+
+    // Create or update order
+    document.getElementById("addOrderForm").addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const orderData = {
+
+            customerName: document.getElementById("orderCustomer").value.trim(),
+
+            productName: document.getElementById("orderProduct").value.trim(),
+
+            quantity: Number(document.getElementById("orderQuantity").value),
+
+            totalAmount: Number(document.getElementById("orderAmount").value),
+
+            orderStatus: document.getElementById("orderStatus").value
+
+        };
+
+        try {
+
+            const url = editingOrderId
+                ? API_URL + "/" + editingOrderId
+                : API_URL;
+
+            const method = editingOrderId ? "PUT" : "POST";
+
+            const response = await fetch(url, {
+
+                method: method,
+
+                headers: getAuthHeaders(true),
+
+                body: JSON.stringify(orderData)
+
+            });
+
+            if (!response.ok) {
+
+                const errorData = await response.text();
+
+                throw new Error(
+                    errorData || "Failed to save order. Status: " + response.status
+                );
+
+            }
+
+            alert(editingOrderId
+                ? "Order updated successfully!"
+                : "Order created successfully!");
+
+            this.reset();
+
+            hideForm();
+
+            await loadOrders();
+
+        } catch (error) {
+
+            console.error("Error saving order:", error);
+
+            alert(error.message);
+
+        }
+
+    });
+
+    // Load orders when page opens
+    loadOrders();
+
+</script>
+
+</body>
+</html>

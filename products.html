@@ -1,0 +1,397 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Management | EBOMS</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <h2>EBOMS</h2>
+            <p>Business Management</p>
+        </div>
+
+        <p class="menu-title">MAIN MENU</p>
+        <nav>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="employees.html">Employees</a>
+            <a href="customers.html">Customers</a>
+            <a href="products.html" class="active">Products</a>
+            <a href="inventory.html">Inventory</a>
+            <a href="orders.html">Orders</a>
+            <a href="tickets.html">Support Tickets</a>
+        </nav>
+    </aside>
+
+    <div class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h3>Product Management</h3>
+                <p>Manage company products</p>
+            </div>
+
+            <div class="admin-profile">
+                <div class="admin-avatar">A</div>
+                <div>
+                    <strong>Admin</strong>
+                    <small>Administrator</small>
+                </div>
+            </div>
+        </header>
+
+        <main class="dashboard-content">
+
+            <div class="page-heading">
+                <div>
+                    <h1>Products</h1>
+                    <p>Manage product information, prices and categories.</p>
+                </div>
+
+                <button class="primary-btn" onclick="showForm()">+ Add Product</button>
+            </div>
+
+            <section class="dashboard-cards">
+
+                <div class="stat-card">
+                    <h4>Total Products</h4>
+                    <h2 id="totalProducts">0</h2>
+                    <p>All listed products</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Active Products</h4>
+                    <h2 id="activeProducts">0</h2>
+                    <p>Available products</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Categories</h4>
+                    <h2 id="categoryCount">0</h2>
+                    <p>Product categories</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Inactive Products</h4>
+                    <h2 id="inactiveProducts">0</h2>
+                    <p>Not currently available</p>
+                </div>
+
+            </section>
+
+            <section class="content-box module-form" id="productForm" hidden>
+
+                <h2>Add New Product</h2>
+
+                <form id="addProductForm">
+
+                    <div class="form-grid">
+
+                        <div>
+                            <label for="productId">Product ID / SKU</label>
+                            <input type="text" id="productId"
+                                   placeholder="Enter product ID" required>
+                        </div>
+
+                        <div>
+                            <label for="productName">Product Name</label>
+                            <input type="text" id="productName"
+                                   placeholder="Enter product name" required>
+                        </div>
+
+                        <div>
+                            <label for="productCategory">Category</label>
+                            <select id="productCategory" required>
+                                <option value="">Select Category</option>
+                                <option>Electronics</option>
+                                <option>Clothing</option>
+                                <option>Furniture</option>
+                                <option>Accessories</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="productPrice">Price</label>
+                            <input type="number" id="productPrice"
+                                   min="0" step="0.01"
+                                   placeholder="Enter price" required>
+                        </div>
+
+                        <div>
+                            <label for="productQuantity">Quantity</label>
+                            <input type="number" id="productQuantity"
+                                   min="0" placeholder="Enter quantity" required>
+                        </div>
+
+                        <div>
+                            <label for="productStatus">Status</label>
+                            <select id="productStatus">
+                                <option>Active</option>
+                                <option>Inactive</option>
+                            </select>
+                        </div>
+
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="primary-btn">
+                            Save Product
+                        </button>
+
+                        <button type="button" class="secondary-btn"
+                                onclick="hideForm()">
+                            Cancel
+                        </button>
+                    </div>
+
+                </form>
+            </section>
+
+            <section class="content-box">
+
+                <div class="table-heading">
+                    <div>
+                        <h2>Product Details</h2>
+                        <p>Complete product list</p>
+                    </div>
+
+                    <input type="search" id="searchInput"
+                           placeholder="Search products..."
+                           onkeyup="searchTable()">
+                </div>
+
+                <div class="table-container">
+
+                    <table id="dataTable">
+
+                        <thead>
+                            <tr>
+                                <th>Product ID</th>
+                                <th>Product Name</th>
+                                <th>Category</th>
+                                <th>Price</th>
+                                <th>Quantity</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="productTableBody">
+                            <tr>
+                                <td colspan="6">Loading products...</td>
+                            </tr>
+                        </tbody>
+
+                    </table>
+
+                </div>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<script>
+
+    const API_URL = "http://localhost:8080/api/v1/products";
+
+    const productForm = document.getElementById("productForm");
+
+    function showForm() {
+        productForm.hidden = false;
+    }
+
+    function hideForm() {
+        productForm.hidden = true;
+    }
+
+    // Get JWT token
+    function getToken() {
+        const token = sessionStorage.getItem("token");
+
+        if (!token) {
+            throw new Error("Please login again.");
+        }
+
+        return token;
+    }
+
+    // Load products from backend
+    async function loadProducts() {
+
+        const tableBody = document.getElementById("productTableBody");
+
+        try {
+
+            const token = getToken();
+
+            const response = await fetch(API_URL, {
+                method: "GET",
+                headers: {
+                    "Authorization": "Bearer " + token
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    "Failed to load products. Status: " + response.status
+                );
+            }
+
+            const products = await response.json();
+
+            tableBody.innerHTML = "";
+
+            if (products.length === 0) {
+                tableBody.innerHTML =
+                    '<tr><td colspan="6">No products found</td></tr>';
+            }
+
+            products.forEach(product => {
+
+                const row = document.createElement("tr");
+
+                const status = product.status || "Active";
+                const quantity = product.quantity ?? 0;
+                const category = product.category || "-";
+
+                row.innerHTML = `
+                    <td>${product.sku ?? "-"}</td>
+                    <td>${product.productName ?? "-"}</td>
+                    <td>${category}</td>
+                    <td>₹${Number(product.price ?? 0).toLocaleString("en-IN")}</td>
+                    <td>${quantity}</td>
+                    <td>
+                        <span class="status ${status === "Active" ? "success" : "warning"}">
+                            ${status}
+                        </span>
+                    </td>
+                `;
+
+                tableBody.appendChild(row);
+
+            });
+
+            document.getElementById("totalProducts").textContent =
+                products.length;
+
+            document.getElementById("activeProducts").textContent =
+                products.filter(p => (p.status || "Active") === "Active").length;
+
+            document.getElementById("inactiveProducts").textContent =
+                products.filter(p => p.status === "Inactive").length;
+
+            const categories = new Set(
+                products.map(p => p.category).filter(Boolean)
+            );
+
+            document.getElementById("categoryCount").textContent =
+                categories.size;
+
+            searchTable();
+
+        } catch (error) {
+
+            console.error(error);
+
+            tableBody.innerHTML =
+                `<tr><td colspan="6">${error.message}</td></tr>`;
+
+        }
+    }
+
+    // Search products
+    function searchTable() {
+
+        const value = document.getElementById("searchInput")
+            .value.toLowerCase();
+
+        document.querySelectorAll("#productTableBody tr").forEach(row => {
+
+            row.style.display =
+                row.innerText.toLowerCase().includes(value) ? "" : "none";
+
+        });
+    }
+
+    // Save product to backend
+    document.getElementById("addProductForm")
+        .addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const product = {
+
+                productName: document.getElementById("productName").value,
+
+                sku: document.getElementById("productId").value,
+
+                category: document.getElementById("productCategory").value,
+
+                price: Number(document.getElementById("productPrice").value),
+
+                quantity: Number(document.getElementById("productQuantity").value),
+
+                status: document.getElementById("productStatus").value,
+
+                description: ""
+
+            };
+
+            try {
+
+                const token = getToken();
+
+                const response = await fetch(API_URL, {
+
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": "Bearer " + token
+                    },
+
+                    body: JSON.stringify(product)
+
+                });
+
+                if (!response.ok) {
+
+                    const errorData = await response.text();
+
+                    throw new Error(
+                        errorData || "Failed to save product. Status: " + response.status
+                    );
+
+                }
+
+                alert("Product added successfully!");
+
+                this.reset();
+
+                hideForm();
+
+                await loadProducts();
+
+            } catch (error) {
+
+                console.error(error);
+
+                alert("Error: " + error.message);
+
+            }
+
+        });
+
+    // Load products when page opens
+    loadProducts();
+
+</script>
+
+</body>
+</html>

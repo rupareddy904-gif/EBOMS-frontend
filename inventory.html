@@ -1,0 +1,585 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory Management | EBOMS</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <h2>EBOMS</h2>
+            <p>Business Management</p>
+        </div>
+
+        <p class="menu-title">MAIN MENU</p>
+        <nav>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="employees.html">Employees</a>
+            <a href="customers.html">Customers</a>
+            <a href="products.html">Products</a>
+            <a href="inventory.html" class="active">Inventory</a>
+            <a href="orders.html">Orders</a>
+            <a href="tickets.html">Support Tickets</a>
+        </nav>
+    </aside>
+
+    <div class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h3>Inventory Management</h3>
+                <p>Monitor and manage product stock</p>
+            </div>
+
+            <div class="admin-profile">
+                <div class="admin-avatar">A</div>
+                <div>
+                    <strong>Admin</strong>
+                    <small>Administrator</small>
+                </div>
+            </div>
+        </header>
+
+        <main class="dashboard-content">
+
+            <div class="page-heading">
+                <div>
+                    <h1>Inventory</h1>
+                    <p>Track available stock and inventory levels.</p>
+                </div>
+
+                <button class="primary-btn" onclick="showForm()">
+                    + Add Stock
+                </button>
+            </div>
+
+            <section class="dashboard-cards">
+
+                <div class="stat-card">
+                    <h4>Total Items</h4>
+                    <h2 id="totalItems">0</h2>
+                    <p>Products in inventory</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Available Stock</h4>
+                    <h2 id="availableStock">0</h2>
+                    <p>Units available</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Low Stock Items</h4>
+                    <h2 id="lowStockItems">0</h2>
+                    <p>Need restocking</p>
+                </div>
+
+                <div class="stat-card">
+                    <h4>Out of Stock</h4>
+                    <h2 id="outOfStock">0</h2>
+                    <p>Currently unavailable</p>
+                </div>
+
+            </section>
+
+            <section class="content-box module-form" id="inventoryForm" hidden>
+
+                <h2 id="formTitle">Add Inventory Stock</h2>
+
+                <form id="addInventoryForm">
+
+                    <div class="form-grid">
+
+                        <div>
+                            <label for="stockProduct">Product Name</label>
+                            <input type="text" id="stockProduct"
+                                   placeholder="Enter product name" required>
+                        </div>
+
+                        <div>
+                            <label for="stockQuantity">Quantity</label>
+                            <input type="number" id="stockQuantity"
+                                   min="0" placeholder="Enter quantity" required>
+                        </div>
+
+                        <div>
+                            <label for="stockLocation">Storage Location</label>
+                            <input type="text" id="stockLocation"
+                                   placeholder="Enter warehouse" required>
+                        </div>
+
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="primary-btn"
+                                id="saveInventoryButton">
+                            Save Stock
+                        </button>
+
+                        <button type="button" class="secondary-btn"
+                                onclick="hideForm()">
+                            Cancel
+                        </button>
+                    </div>
+
+                </form>
+            </section>
+
+            <section class="content-box">
+
+                <div class="table-heading">
+                    <div>
+                        <h2>Inventory Details</h2>
+                        <p>Current stock information</p>
+                    </div>
+
+                    <input type="search" id="searchInput"
+                           placeholder="Search inventory..."
+                           onkeyup="searchTable()">
+                </div>
+
+                <div class="table-container">
+
+                    <table id="dataTable">
+
+                        <thead>
+                            <tr>
+                                <th>Stock ID</th>
+                                <th>Product Name</th>
+                                <th>Quantity</th>
+                                <th>Location</th>
+                                <th>Stock Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="inventoryTableBody">
+                            <tr>
+                                <td colspan="6">Loading inventory...</td>
+                            </tr>
+                        </tbody>
+
+                    </table>
+
+                </div>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<script>
+
+    const API_URL = "http://localhost:8080/api/v1/inventory";
+
+    const inventoryForm = document.getElementById("inventoryForm");
+    const addInventoryForm = document.getElementById("addInventoryForm");
+    const inventoryTableBody = document.getElementById("inventoryTableBody");
+
+    let editingInventoryId = null;
+
+    // Get JWT token
+    function getToken() {
+
+        const token = sessionStorage.getItem("token");
+
+        if (!token) {
+            throw new Error("Please login again.");
+        }
+
+        return token;
+    }
+
+    // Common authorization headers
+    function getAuthHeaders(includeContentType = false) {
+
+        const headers = {
+            "Authorization": "Bearer " + getToken()
+        };
+
+        if (includeContentType) {
+            headers["Content-Type"] = "application/json";
+        }
+
+        return headers;
+    }
+
+    // Show form
+    function showForm() {
+
+        editingInventoryId = null;
+
+        addInventoryForm.reset();
+
+        document.getElementById("formTitle").textContent =
+            "Add Inventory Stock";
+
+        document.getElementById("saveInventoryButton").textContent =
+            "Save Stock";
+
+        inventoryForm.hidden = false;
+    }
+
+    // Hide form
+    function hideForm() {
+
+        inventoryForm.hidden = true;
+
+        editingInventoryId = null;
+
+        addInventoryForm.reset();
+
+        document.getElementById("formTitle").textContent =
+            "Add Inventory Stock";
+
+        document.getElementById("saveInventoryButton").textContent =
+            "Save Stock";
+    }
+
+    // Get stock status
+    function getStockStatus(quantity) {
+
+        if (quantity === 0) {
+            return "Out of Stock";
+        }
+
+        if (quantity <= 10) {
+            return "Low Stock";
+        }
+
+        return "Available";
+    }
+
+    // Load inventory
+    async function loadInventory() {
+
+        try {
+
+            const response = await fetch(API_URL, {
+                method: "GET",
+                headers: getAuthHeaders()
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    "Failed to load inventory. Status: " + response.status
+                );
+            }
+
+            const inventoryList = await response.json();
+
+            inventoryTableBody.innerHTML = "";
+
+            let available = 0;
+            let lowStock = 0;
+            let outOfStock = 0;
+
+            if (inventoryList.length === 0) {
+
+                inventoryTableBody.innerHTML =
+                    '<tr><td colspan="6">No inventory records found</td></tr>';
+
+            }
+
+            inventoryList.forEach(item => {
+
+                const quantity = item.quantity ?? 0;
+
+                const status = getStockStatus(quantity);
+
+                if (quantity === 0) {
+                    outOfStock++;
+                } else if (quantity <= 10) {
+                    lowStock++;
+                } else {
+                    available += quantity;
+                }
+
+                const row = document.createElement("tr");
+
+                const statusClass =
+                    status === "Available" ? "success" : "warning";
+
+                const cells = [
+                    item.id,
+                    item.productName,
+                    quantity,
+                    item.warehouse
+                ];
+
+                cells.forEach(value => {
+
+                    const cell = document.createElement("td");
+
+                    cell.textContent = value ?? "-";
+
+                    row.appendChild(cell);
+
+                });
+
+                const statusCell = document.createElement("td");
+
+                const badge = document.createElement("span");
+
+                badge.className = "status " + statusClass;
+
+                badge.textContent = status;
+
+                statusCell.appendChild(badge);
+
+                row.appendChild(statusCell);
+
+                const actionCell = document.createElement("td");
+
+                const editButton = document.createElement("button");
+
+                editButton.className = "primary-btn";
+
+                editButton.type = "button";
+
+                editButton.textContent = "Edit";
+
+                editButton.addEventListener("click", () => {
+                    editInventory(item.id);
+                });
+
+                const deleteButton = document.createElement("button");
+
+                deleteButton.className = "secondary-btn";
+
+                deleteButton.type = "button";
+
+                deleteButton.textContent = "Delete";
+
+                deleteButton.style.marginLeft = "5px";
+
+                deleteButton.addEventListener("click", () => {
+                    deleteInventory(item.id);
+                });
+
+                actionCell.appendChild(editButton);
+
+                actionCell.appendChild(deleteButton);
+
+                row.appendChild(actionCell);
+
+                inventoryTableBody.appendChild(row);
+
+            });
+
+            // Update dashboard
+            document.getElementById("totalItems").textContent =
+                inventoryList.length;
+
+            document.getElementById("availableStock").textContent =
+                available;
+
+            document.getElementById("lowStockItems").textContent =
+                lowStock;
+
+            document.getElementById("outOfStock").textContent =
+                outOfStock;
+
+            searchTable();
+
+        } catch (error) {
+
+            console.error(error);
+
+            inventoryTableBody.innerHTML =
+                `<tr><td colspan="6">${error.message}</td></tr>`;
+
+        }
+    }
+
+    // Edit inventory
+    async function editInventory(id) {
+
+        try {
+
+            const response = await fetch(API_URL + "/" + id, {
+                method: "GET",
+                headers: getAuthHeaders()
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    "Failed to get inventory details. Status: " + response.status
+                );
+            }
+
+            const item = await response.json();
+
+            if (!item || !item.id) {
+                throw new Error("Inventory not found");
+            }
+
+            editingInventoryId = id;
+
+            document.getElementById("stockProduct").value =
+                item.productName ?? "";
+
+            document.getElementById("stockQuantity").value =
+                item.quantity ?? 0;
+
+            document.getElementById("stockLocation").value =
+                item.warehouse ?? "";
+
+            document.getElementById("formTitle").textContent =
+                "Edit Inventory Stock";
+
+            document.getElementById("saveInventoryButton").textContent =
+                "Update Stock";
+
+            inventoryForm.hidden = false;
+
+            inventoryForm.scrollIntoView({ behavior: "smooth" });
+
+        } catch (error) {
+
+            console.error(error);
+
+            alert("Error: " + error.message);
+
+        }
+    }
+
+    // Delete inventory
+    async function deleteInventory(id) {
+
+        const confirmDelete = confirm(
+            "Are you sure you want to delete this inventory record?"
+        );
+
+        if (!confirmDelete) {
+            return;
+        }
+
+        try {
+
+            const response = await fetch(API_URL + "/" + id, {
+
+                method: "DELETE",
+
+                headers: getAuthHeaders()
+
+            });
+
+            if (!response.ok) {
+
+                const errorMessage = await response.text();
+
+                throw new Error(
+                    errorMessage || "Failed to delete inventory. Status: " + response.status
+                );
+
+            }
+
+            alert("Inventory deleted successfully!");
+
+            await loadInventory();
+
+        } catch (error) {
+
+            console.error(error);
+
+            alert("Error: " + error.message);
+
+        }
+    }
+
+    // Search inventory
+    function searchTable() {
+
+        const value = document.getElementById("searchInput")
+            .value.toLowerCase();
+
+        document.querySelectorAll("#inventoryTableBody tr").forEach(row => {
+
+            row.style.display =
+                row.innerText.toLowerCase().includes(value) ? "" : "none";
+
+        });
+    }
+
+    // Add or update inventory
+    addInventoryForm.addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const inventory = {
+
+            productName: document.getElementById("stockProduct").value.trim(),
+
+            quantity: Number(
+                document.getElementById("stockQuantity").value
+            ),
+
+            warehouse: document.getElementById("stockLocation").value.trim()
+
+        };
+
+        try {
+
+            const url = editingInventoryId !== null
+                ? API_URL + "/" + editingInventoryId
+                : API_URL;
+
+            const method = editingInventoryId !== null ? "PUT" : "POST";
+
+            const response = await fetch(url, {
+
+                method: method,
+
+                headers: getAuthHeaders(true),
+
+                body: JSON.stringify(inventory)
+
+            });
+
+            if (!response.ok) {
+
+                const errorMessage = await response.text();
+
+                throw new Error(
+                    errorMessage || "Failed to save inventory. Status: " + response.status
+                );
+
+            }
+
+            if (editingInventoryId !== null) {
+
+                alert("Inventory updated successfully!");
+
+            } else {
+
+                alert("Inventory stock added successfully!");
+
+            }
+
+            hideForm();
+
+            await loadInventory();
+
+        } catch (error) {
+
+            console.error(error);
+
+            alert("Error: " + error.message);
+
+        }
+
+    });
+
+    // Load inventory when page opens
+    loadInventory();
+
+</script>
+
+</body>
+</html>
